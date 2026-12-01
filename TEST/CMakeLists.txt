@@ -120,8 +120,7 @@ add_test(NAME sparse_solve_concurrent_test
          WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
 
 set_tests_properties(sparse_solve_concurrent_test PROPERTIES
-    PASS_REGULAR_EXPRESSION "All tests passed!"
-    FAIL_REGULAR_EXPRESSION "FAIL"
+    SKIP_RETURN_CODE 77
     TIMEOUT 30
 )
 

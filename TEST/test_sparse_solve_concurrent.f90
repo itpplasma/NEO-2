@@ -3,12 +3,14 @@ program test_sparse_solve_concurrent
   ! on a shared factorization (methods 2 and 3). Oracles: the manufactured
   ! solution xtrue of A*x = A*xtrue, and bitwise equality to serial solves.
   ! A call without iopt after iopt=3 must factorize, solve and free again.
+  ! Exits 77 (skip) if the concurrent loop ran on fewer than two threads.
   use sparse_mod, only: sparse_solve, sparse_solve_method
+  !$ use omp_lib, only: omp_get_num_threads
   implicit none
 
   integer, parameter :: dp = kind(1.0d0)
   integer, parameter :: n = 4000, nrhs = 8
-  integer :: nz, i, j, k, m, nfail
+  integer :: nz, i, j, k, m, nfail, nthreads
   integer, allocatable :: irow(:), pcol(:)
   real(dp), allocatable :: val(:), xtrue(:,:), b(:,:), xser(:,:), xpar(:,:)
   real(dp) :: dummy(n), x0(n), err
@@ -47,6 +49,7 @@ program test_sparse_solve_concurrent
   end do
 
   nfail = 0
+  nthreads = 1
   do m = 2, 3
     sparse_solve_method = m
     dummy = 0.0_dp
@@ -60,6 +63,7 @@ program test_sparse_solve_concurrent
     xpar = b
     !$omp parallel do num_threads(4) schedule(static,1)
     do j = 1, nrhs
+      !$ if (j == 1) nthreads = omp_get_num_threads()
       call sparse_solve(n, n, nz, irow, pcol, val, xpar(:,j), 2)
     end do
     !$omp end parallel do
@@ -88,6 +92,10 @@ program test_sparse_solve_concurrent
     nfail = nfail + 1
   end if
 
-  if (nfail == 0) print *, 'All tests passed!'
+  if (nfail > 0) error stop
+  if (nthreads < 2) then
+    print *, 'SKIP: concurrent solves ran on ', nthreads, ' thread(s)'
+    stop 77
+  end if
 
 end program test_sparse_solve_concurrent
