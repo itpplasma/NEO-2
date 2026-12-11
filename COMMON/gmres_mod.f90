@@ -65,7 +65,7 @@ contains
         do
             beta = sqrt(real(dot(n, w, w), dp))
             relres = beta / bnorm
-            print *, 'QL GMRES true residual:', iterations, relres
+            print *, 'GMRES true residual:', iterations, relres
             if (.not. ieee_is_finite(relres)) return
             if (relres <= eps) then
                 info = 0
