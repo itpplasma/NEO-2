@@ -4574,31 +4574,59 @@ CONTAINS
         use ql_gmres_mod, only: gmres_solve, gmres_maxiter, gmres_restart
         complex(dp), intent(inout) :: source(:)
         real(dp), intent(in) :: eps
-        complex(dp), allocatable :: rhs(:), zero(:)
-        real(dp) :: residual
-        integer :: status, steps, old_mode
+        integer, parameter :: max_cycles = 10
+        complex(dp), allocatable :: rhs(:), zero(:), r(:), d(:)
+        real(dp) :: residual, change, size_x
+        integer :: n, status, steps, old_mode, cycle_
+        logical :: converged
 
         ! The same projected L^-1 q and homogeneous map as iterator.
+        n = size(source)
         old_mode = mode
         tol = 0.5_dp
-        allocate(fzero(size(source)), rhs(size(source)), zero(size(source)))
+        allocate(fzero(n), rhs(n), zero(n), r(n), d(n))
         fzero = source
         zero = 0
         mode = 1
-        call next_iteration(size(source), zero, rhs)
+        call next_iteration(n, zero, rhs)
         mode = 2
-        call gmres_solve(size(source), rhs, source, gmres_operator, gmres_dot, &
-            eps, gmres_maxiter, gmres_restart, status, steps, residual)
+        ! B is ill-conditioned at high collisionality: the parallel-momentum
+        ! mode has an eigenvalue near 0, so a residual below eps can leave an
+        ! error of eps/|lambda|. Refine x with GMRES corrections until, as in
+        ! iterator, the last correction is below eps relative to x.
+        source = 0
+        r = rhs
+        converged = .false.
+        do cycle_ = 1, max_cycles
+            call gmres_solve(n, r, d, gmres_operator, gmres_dot, &
+                eps, gmres_maxiter, gmres_restart, status, steps, residual)
+            source = source + d
+            call gmres_operator(n, source, r)
+            r = rhs - r
+            residual = sqrt(real(gmres_dot(n, r, r), dp)/real(gmres_dot(n, rhs, rhs), dp))
+            size_x = species_sum(sum(abs(source)))
+            change = 0
+            if (size_x > 0) change = species_sum(sum(abs(d)))/size_x
+            print *, 'QL GMRES cycle, status, steps, residual, change:', &
+                cycle_, status, steps, residual, change
+            converged = residual <= eps .and. change <= eps
+            if (converged) exit
+        end do
         deallocate(fzero)
         mode = old_mode
-        print *, 'QL GMRES status, steps, residual:', status, steps, residual
-        ! A stagnated solve is accepted only near the requested accuracy.
-        if (status == 3 .and. residual <= 100*eps) then
-            print *, 'WARNING: QL GMRES stagnated above eps at the operator rounding level'
-        else if (status /= 0) then
-            error stop 'QL GMRES failed to converge'
-        end if
+        if (.not. converged) error stop 'QL GMRES failed to converge'
     end subroutine gmres_source
+
+    !> Sum of a per-species value over all species.
+    function species_sum(v) result(total)
+        real(dp), intent(in) :: v
+        real(dp) :: total, per_species(0:num_spec-1)
+
+        per_species = 0
+        per_species(ispec) = v
+        call mpro%allgather_inplace(per_species)
+        total = sum(per_species)
+    end function species_sum
 
     subroutine gmres_operator(n, x, y)
         integer, intent(in) :: n
