@@ -165,6 +165,23 @@ else()
   message(STATUS "numpy/h5py not found: skipping er_direct_prepare_scan_test")
 endif()
 
+# The QL GMRES fallback must reproduce the converged iteration for a strong
+# impurity at high collisionality (e, D, N7+ on a synthetic circular surface).
+if(Python3_Interpreter_FOUND AND _neo2_py_deps EQUAL 0)
+  add_test(NAME ql_gmres_momentum_test
+           COMMAND ${Python3_EXECUTABLE}
+                   ${CMAKE_CURRENT_SOURCE_DIR}/test_ql_gmres_momentum.py
+                   $<TARGET_FILE:neo_2_ql.x>
+                   ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/circular_ql
+                   ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG}
+           WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+  set_tests_properties(ql_gmres_momentum_test PROPERTIES
+      PASS_REGULAR_EXPRESSION "All tests passed!"
+      FAIL_REGULAR_EXPRESSION "FAIL"
+      TIMEOUT 300
+  )
+endif()
+
 # Restarted complex GMRES of the QL fallback solve.
 add_executable(test_ql_gmres test_ql_gmres.f90)
 target_link_libraries(test_ql_gmres neo2_ql)
