@@ -170,7 +170,10 @@ SUBROUTINE ripple_solver(                                 &
   CHARACTER(len=100) :: propname
   INTEGER :: n_2d_size,nrow,ncol,iopt,nz,nz_sq,nz_beg,npassing_prev,k_prev,mm
   INTEGER :: iter,nphiequi,npassing_next
-  INTEGER, DIMENSION(3) :: iter_source
+  INTEGER, DIMENSION(3) :: iter_source, gmres_steps
+  DOUBLE PRECISION, DIMENSION(3) :: gmres_relres
+  INTEGER :: its
+  DOUBLE PRECISION :: relres
   DOUBLE PRECISION :: delphim1,deloneovb,step_factor_p,step_factor_m
 
   INTEGER,          DIMENSION(:),   ALLOCATABLE :: ind_start,irow,icol,ipcol
@@ -2314,16 +2317,16 @@ call cpu_time(time1)
            sum(abs(bvec_prev))*epserr_iter) exit
       enddo
       iter_source(k)=iter
+      ! A DO loop that runs out leaves iter = niter + 1.
+      if (iter > niter) call integral_gmres(source_vector(:,k), bvec_lor,      &
+                                            gmres_steps(k), gmres_relres(k))
     enddo
 !$omp end parallel do
 
     do k=1,3
-      ! A DO loop that runs out leaves iter = niter + 1.
-      if (iter_source(k) > niter) then
-        write (*,*) "qflux - Maximum number of iterations reached in ripple solver."
-        error stop
-      end if
       write (*,*) "Source: ", k, "Number of iterations: ", iter_source(k)
+      if (iter_source(k) > niter)                                             &
+        call report_gmres("qflux", gmres_steps(k), gmres_relres(k))
     enddo
 
   endif
@@ -2683,8 +2686,8 @@ time3 = time3 + (time5-time4)
 
         ! A DO loop that runs out leaves iter = niter + 1.
         if (iter > niter) then
-           write (*,*) "Left - Maximum number of iterations reached in ripple solver."
-           error stop
+          call integral_gmres(bvec_sp, bvec_lor, its, relres)
+          call report_gmres("Left", its, relres)
         end if
       endif
 
@@ -2743,8 +2746,8 @@ time3 = time3 + (time5-time4)
 
         ! A DO loop that runs out leaves iter = niter + 1.
         if (iter > niter) then
-           write (*,*) "Right - Maximum number of iterations reached in ripple solver."
-           error stop
+          call integral_gmres(bvec_sp, bvec_lor, its, relres)
+          call report_gmres("Right", its, relres)
         end if
       endif
 
@@ -2881,6 +2884,68 @@ PRINT *,' '
 
   !------------------------------------------------------------------------
   RETURN
+
+CONTAINS
+
+  ! The fixed-point iteration x = x_lor + L^-1 I x stalls when L^-1 I has an
+  ! eigenvalue near or beyond 1. Solve (1 - L^-1 I) x = x_lor instead by
+  ! restarted GMRES on the same factorization of L. Prints nothing, because
+  ! it runs inside the threaded source loop.
+  SUBROUTINE integral_gmres(x, xlor, steps, relres)
+    USE gmres_mod, ONLY : gmres_solve, gmres_maxiter, gmres_restart
+    DOUBLE PRECISION, INTENT(out) :: x(:)
+    DOUBLE PRECISION, INTENT(in) :: xlor(:)
+    INTEGER, INTENT(out) :: steps
+    DOUBLE PRECISION, INTENT(out) :: relres
+    COMPLEX(kind(1d0)), ALLOCATABLE :: rhs(:), sol(:)
+    INTEGER :: info
+
+    rhs = CMPLX(xlor, 0.d0, kind(1d0))
+    ALLOCATE(sol(SIZE(rhs)))
+    CALL gmres_solve(SIZE(rhs), rhs, sol, fixed_point_operator, real_dot,    &
+                     epserr_iter, gmres_maxiter, gmres_restart, info, steps,  &
+                     relres)
+    x = REAL(sol, kind(1d0))
+  END SUBROUTINE integral_gmres
+
+  SUBROUTINE report_gmres(label, steps, relres)
+    CHARACTER(*), INTENT(in) :: label
+    INTEGER, INTENT(in) :: steps
+    DOUBLE PRECISION, INTENT(in) :: relres
+
+    WRITE (*,*) label, " - fixed-point iteration reached niter, GMRES steps ", &
+                "and relative residual: ", steps, relres
+    IF (relres > epserr_iter) THEN
+      WRITE (*,*) label, " - GMRES of the integral part did not converge."
+      ERROR STOP
+    END IF
+  END SUBROUTINE report_gmres
+
+  ! x - L^-1 I x. The operator and right-hand side are real, so the Krylov
+  ! vectors stay real.
+  SUBROUTINE fixed_point_operator(n, x, y)
+    INTEGER, INTENT(in) :: n
+    COMPLEX(kind(1d0)), INTENT(in) :: x(n)
+    COMPLEX(kind(1d0)), INTENT(out) :: y(n)
+    DOUBLE PRECISION, ALLOCATABLE :: xr(:), v(:)
+
+    xr = REAL(x, kind(1d0))
+    ALLOCATE(v(n))
+    CALL integral_part(npart,leg,lag,ibeg,iend,n_2d_size,npl,ind_start,     &
+                       phi_mfl,pleg_bra(0:leg,:,:),pleg_ket(0:leg,:,:),     &
+                       ailmm,xr,v)
+    CALL sparse_solve(nrow,ncol,nz,irow(1:nz),ipcol,amat_sp(1:nz),v,iopt)
+    y = x - CMPLX(v, 0.d0, kind(1d0))
+  END SUBROUTINE fixed_point_operator
+
+  FUNCTION real_dot(n, x, y) RESULT(z)
+    INTEGER, INTENT(in) :: n
+    COMPLEX(kind(1d0)), INTENT(in) :: x(n), y(n)
+    COMPLEX(kind(1d0)) :: z
+
+    z = SUM(CONJG(x)*y)
+  END FUNCTION real_dot
+
 END SUBROUTINE ripple_solver
 
 

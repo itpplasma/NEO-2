@@ -1,6 +1,6 @@
-! Matrix-free complex GMRES for the LU-preconditioned QL equation.
-! As in PAR's fixed_point_gmres_mod, acceptance requires a fresh residual.
-module ql_gmres_mod
+! Matrix-free complex GMRES for the LU-preconditioned QL and PAR equations.
+! Acceptance requires a fresh residual.
+module gmres_mod
     use, intrinsic :: iso_fortran_env, only: dp => real64
     use, intrinsic :: ieee_arithmetic, only: ieee_is_finite
     implicit none
@@ -137,4 +137,4 @@ contains
             end do
         end do
     end subroutine gmres_solve
-end module ql_gmres_mod
+end module gmres_mod
