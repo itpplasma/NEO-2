@@ -104,6 +104,7 @@ contains
     DOUBLE PRECISION, DIMENSION(0:num_spec-1) :: break_cond2
     complex(kind=kind(1d0)), DIMENSION(:), ALLOCATABLE :: coefren_spec
     complex(kind=kind(1d0)), DIMENSION(:), ALLOCATABLE :: amat_spec
+    complex(kind=kind(1d0)), DIMENSION(:), ALLOCATABLE :: proj
 
     IF(PRESENT(converged)) converged = .FALSE.
 
@@ -234,13 +235,15 @@ contains
 
     ! iterate the solution:
     fold=fzero
+    ALLOCATE(proj(nsize))
 
     DO iter=1,itermax
       CALL next_iteration(n,fold,fnew)
       IF(mode.EQ.2) fnew=fnew+fzero
+      ! projection on the bad modes, independent of j
+      proj=MATMUL(TRANSPOSE(CONJG(eigvecs(:,1:nsize))),fnew-fold)
       DO j=1,nsize
-        coefren_spec(ispec)=SUM(bvec(j,:)                           &
-                  *MATMUL(TRANSPOSE(CONJG(eigvecs(:,1:nsize))),fnew-fold))
+        coefren_spec(ispec)=SUM(bvec(j,:)*proj)
         CALL mpro%allgather_inplace(coefren_spec)
         coefren(j)=ritznum(j)*SUM(coefren_spec)
       ENDDO
@@ -260,7 +263,7 @@ contains
 
     RESULT_=fnew
 
-    DEALLOCATE(coefren,amat,bvec,ipiv,fold,fnew,fzero)
+    DEALLOCATE(coefren,amat,bvec,ipiv,fold,fnew,fzero,proj)
 
   END SUBROUTINE iterator
 
