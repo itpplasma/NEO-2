@@ -46,7 +46,7 @@
  lambda_equi = 0 ! [0]
  mag_local_sigma = 1 ! 0: compute sigma for eta-placement (old) [default]
                      ! 1: add 2 local sigma-values within ripple
- mag_ripple_contribution = 2 ! 1: deprecated, stops [default 2]
+ mag_ripple_contribution = 2 ! 1: removed, stops [default 2]
                              ! 2: new sigma formula.
  max_solver_try = 10 ! How often the solver trys on error. [1]
  phi_place_mode = 2 ! 1: only one point between automatic phi's
