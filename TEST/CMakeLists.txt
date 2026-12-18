@@ -178,6 +178,9 @@ set_tests_properties(ql_gmres_test PROPERTIES
 add_executable(test_sparse_solve_reuse test_sparse_solve_reuse.f90)
 target_link_libraries(test_sparse_solve_reuse common)
 
+add_executable(test_sparse_metis_guard test_sparse_metis_guard.f90)
+target_link_libraries(test_sparse_metis_guard common)
+
 add_test(NAME sparse_solve_reuse_test
          COMMAND test_sparse_solve_reuse
          WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
@@ -187,6 +190,11 @@ set_tests_properties(sparse_solve_reuse_test PROPERTIES
     FAIL_REGULAR_EXPRESSION "FAIL"
     TIMEOUT 30
 )
+
+add_test(NAME sparse_metis_guard_test
+         COMMAND test_sparse_metis_guard
+         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+set_tests_properties(sparse_metis_guard_test PROPERTIES TIMEOUT 30)
 
 # eval_bslimit must fail (nonzero exit) when the eta-level index exceeds
 # bsfunc_max_index instead of exiting with status 0.
