@@ -211,7 +211,7 @@ MODULE mag_interface_mod
   INTEGER, PUBLIC       :: mag_max_prop = 30
   INTEGER, PUBLIC       :: magnetic_device = 1
   INTEGER, PUBLIC       :: mag_close_fieldline = 1
-  INTEGER, PUBLIC       :: mag_ripple_contribution = 1
+  INTEGER, PUBLIC       :: mag_ripple_contribution = 2
 
 
   REAL(kind=dp), PUBLIC :: aiota_tokamak
