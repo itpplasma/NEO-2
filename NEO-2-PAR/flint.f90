@@ -1597,7 +1597,7 @@ SUBROUTINE flint(eta_part_globalfac,eta_part_globalfac_p,eta_part_globalfac_t, &
               ! both sides affected
               eb_ind_left = fieldripple%eta_boundary_index_left
               eb_ind_right = fieldripple%eta_boundary_index_right
-              IF (eb_ind_left .EQ. eb_ind_left) THEN ! same index on both sides
+              IF (eb_ind_left .EQ. eb_ind_right) THEN ! same index on both sides
                  move_eta = MAX(fieldripple%eta_boundary_modification_right,fieldripple%eta_boundary_modification_left)
                  new_eta = fieldripple%eta(eb_ind_right) - move_eta
                  fieldripple%eta(eb_ind_right) = new_eta
