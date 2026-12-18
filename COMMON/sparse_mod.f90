@@ -13,6 +13,13 @@ MODULE sparse_mod
   PUBLIC sparse_ordering
   INTEGER :: sparse_ordering = -1
 
+  ! METIS through CHOLMOD with 32-bit METIS indices (Debian's libmetis5)
+  ! crashes in libmetis__CompressGraph for the QL system of 891866450
+  ! nonzeros (lag = 24, #316); 629302212 (lag = 20) still factorizes.
+  ! Larger systems are ordered with AMD/COLAMD instead.
+  PUBLIC sparse_metis_max_nz, suitesparse_ordering
+  INTEGER(kind=8) :: sparse_metis_max_nz = 700000000_8
+
   PRIVATE dp
   INTEGER, PARAMETER :: dp = KIND(1.0d0)
 
@@ -1149,7 +1156,7 @@ CONTAINS
     !   set default parameters
     CALL umf4def (control)
     IF (sparse_pivot_tolerance > 0) control(1+3) = sparse_pivot_tolerance ! UMFPACK_PIVOT_TOLERANCE
-    IF (sparse_ordering >= 0) control(1+10) = sparse_ordering ! UMFPACK_ORDERING
+    IF (sparse_ordering >= 0) control(1+10) = suitesparse_ordering(sparse_ordering, nz) ! UMFPACK_ORDERING
 
     n = nrow !convert from 1 to 0-based indexing
     IF (suitesparse_needs_matrix(iopt_in)) THEN
@@ -1250,7 +1257,7 @@ CONTAINS
     !   set default parameters
     CALL umf4zdef (control)
     IF (sparse_pivot_tolerance > 0) control(1+3) = sparse_pivot_tolerance ! UMFPACK_PIVOT_TOLERANCE
-    IF (sparse_ordering >= 0) control(1+10) = sparse_ordering ! UMFPACK_ORDERING
+    IF (sparse_ordering >= 0) control(1+10) = suitesparse_ordering(sparse_ordering, nz) ! UMFPACK_ORDERING
 
     n = nrow
     IF (suitesparse_needs_matrix(iopt_in)) THEN
@@ -1389,7 +1396,7 @@ CONTAINS
     !   set default parameters
     CALL umf4def (control)
     IF (sparse_pivot_tolerance > 0) control(1+3) = sparse_pivot_tolerance ! UMFPACK_PIVOT_TOLERANCE
-    IF (sparse_ordering >= 0) control(1+10) = sparse_ordering ! UMFPACK_ORDERING
+    IF (sparse_ordering >= 0) control(1+10) = suitesparse_ordering(sparse_ordering, nz) ! UMFPACK_ORDERING
 
     n = nrow
     bloc = 0.0_dp
@@ -1517,7 +1524,7 @@ CONTAINS
     !   set default parameters
     CALL umf4zdef (control)
     IF (sparse_pivot_tolerance > 0) control(1+3) = sparse_pivot_tolerance ! UMFPACK_PIVOT_TOLERANCE
-    IF (sparse_ordering >= 0) control(1+10) = sparse_ordering ! UMFPACK_ORDERING
+    IF (sparse_ordering >= 0) control(1+10) = suitesparse_ordering(sparse_ordering, nz) ! UMFPACK_ORDERING
 
 
     ! First, factorize the matrix. The factors are stored in *numeric* handle.
@@ -2601,6 +2608,21 @@ CONTAINS
     DEALLOCATE(nrows,icount,ipoi,kne0)
 
   END SUBROUTINE remap_rc_cmplx
+  !-------------------------------------------------------------------------------
+
+  !-------------------------------------------------------------------------------
+  ! UMFPACK ordering for a system of nz nonzeros: METIS (3) becomes AMD (1)
+  ! above sparse_metis_max_nz, with a message, so that METIS's 32-bit
+  ! indices are not overrun.
+  FUNCTION suitesparse_ordering(requested, nz) RESULT(ordering)
+    INTEGER, INTENT(in) :: requested, nz
+    INTEGER :: ordering
+    ordering = requested
+    IF (requested == 3 .AND. INT(nz, 8) > sparse_metis_max_nz) THEN
+      ordering = 1
+      PRINT *, 'sparse_mod: ', nz, ' nonzeros exceed sparse_metis_max_nz, AMD instead of METIS'
+    END IF
+  END FUNCTION suitesparse_ordering
   !-------------------------------------------------------------------------------
 
 END MODULE sparse_mod
