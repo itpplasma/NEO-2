@@ -775,7 +775,7 @@ subroutine main
     mag_save_memory = 1
     mag_cycle_ripples = 0
     mag_close_fieldline = 1
-    mag_ripple_contribution = 1
+    mag_ripple_contribution = 2 ! 1 stops as a dead branch
     mag_dbhat_min = 0.1d0
     mag_dphi_inf_min = 0.05d0
     mag_inflection_mult = 3.0d0
