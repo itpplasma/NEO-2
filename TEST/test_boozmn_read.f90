@@ -240,6 +240,8 @@ program test_boozmn_read
     failures = failures + 1
   end if
 
+  call check_truncated_field()
+
   ! -----------------------------------------------------------------------
   ! Pass 3: stellarator-symmetric booz_xform sign convention.
   ! -----------------------------------------------------------------------
@@ -284,6 +286,38 @@ program test_boozmn_read
   end if
 
 contains
+
+  subroutine check_truncated_field()
+    use neo_control, only : theta_n, phi_n, lab_swi, write_progress
+    use neo_spline_data, only : lsw_linear_boozer
+    use neo_sub_mod, only : neo_prep, neo_init_spline
+    use neo_work, only : cosmth, sinmth
+    use neo_magfie, only : magfie_spline, magfie_sarray, neo_magfie_calc
+    real(dp) :: b, sqrtg, bder(3), hcovar(3), hctrvr(3), hcurl(3), expected
+    integer :: im
+
+    write_progress = 0
+    lab_swi = 4
+    lsw_linear_boozer = .false.
+    theta_n = 32
+    phi_n = 16
+    call neo_prep()
+    call neo_init_spline()
+    ! Make reads of excluded modes deterministic.
+    do im = 1, m_max
+      if (abs(i_m(im)) <= max_m_mode) cycle
+      cosmth(:,im) = 1.0_dp
+      sinmth(:,im) = 0.0_dp
+    end do
+    magfie_spline = 1
+    magfie_sarray = [es(10)]
+    call neo_magfie_calc([es(10), 0.0_dp, 0.0_dp], b, sqrtg, bder, hcovar, hctrvr, hcurl)
+    expected = sum(bmnc(10,:), mask=abs(ixm) <= max_m_mode)
+    if (.not. (abs(b - expected) < 1.0e-12_dp)) then
+      print *, 'FAIL: truncated field', b, 'expected', expected
+      failures = failures + 1
+    end if
+  end subroutine check_truncated_field
 
   subroutine check_axisymmetric_flux_invariance(failures)
     integer, intent(inout) :: failures
