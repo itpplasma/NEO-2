@@ -5,7 +5,7 @@ MODULE neo_magfie
        ONLY: es, ixm, ixn, mnmax, psi_pr, pixm, pixn, nfp
   USE neo_control,                                                     &
        ONLY: fluxs_interp, write_progress, phi_n, theta_n, lab_swi,    &
-       inp_swi, INP_SWI_TOK
+       inp_swi, INP_SWI_TOK, max_m_mode, max_n_mode
   USE neo_sub_mod,                                                     &
        ONLY: neo_read_control, neo_init, neo_init_spline
   USE neo_spline_data,                                                 &
@@ -651,6 +651,7 @@ CONTAINS
              IF (.NOT. mpro%isMaster()) mnmax_sum = 0
           END IF
           DO imn = 1, mnmax_sum
+             IF (ABS(ixm(imn)) > max_m_mode .OR. ABS(ixn(imn)) > max_n_mode) CYCLE
              ri = s_rmnc(imn) ! NEW
              zi = s_zmnc(imn)
              li = s_lmnc(imn)
