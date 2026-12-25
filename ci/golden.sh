@@ -46,16 +46,18 @@ measure() {
     done
 }
 measure current CURRENT_NEO2_PAR CURRENT_NEO2_QL
+# libneo 94f59c17 needs a FortSparse commit that its rewritten history lacks.
+# 32569865 has the same sources with the pins of the new history.
+checkout() {
+    local pins=$root/$1/cmake/dependency_versions.json
+    git -C "$root/$1" checkout --detach "$2"
+    [ ! -f "$pins" ] ||
+        sed -i 's/94f59c176714c8598ca1b43607a353b29a2ca2a7/32569865525340a5fc06e56b889c3b5b7756edae/' "$pins"
+}
 for reference in stable base; do
     git clone --no-hardlinks --dissociate "$src" "$root/$reference"
 done
-git -C "$root/stable" checkout --detach "$SCI_STABLE_REF"
-# libneo 94f59c17 needs a FortSparse commit that its rewritten history lacks.
-# 32569865 has the same sources with the pins of the new history.
-for reference in stable base; do
-    pins=$root/$reference/cmake/dependency_versions.json
-    [ ! -f "$pins" ] || sed -i 's/94f59c176714c8598ca1b43607a353b29a2ca2a7/32569865525340a5fc06e56b889c3b5b7756edae/' "$pins"
-done
+checkout stable "$SCI_STABLE_REF"
 # Releases before the dependency manifest used matching NEO-2 and libneo tags.
 if [ -f "$root/stable/cmake/dependency_versions.json" ]; then
     make -C "$root/stable"
@@ -71,7 +73,7 @@ compare stable-ql ql TOL=1e-10 LEGACY_TOL=1e-8 MAGNETICS_TOL=1e-12
 
 # Keep the native order: a freshly built base reference invalidates the
 # timestamp-based case outputs from the stable-reference comparisons.
-git -C "$root/base" checkout --detach "$SCI_BASE_SHA"
+checkout base "$SCI_BASE_SHA"
 make -C "$root/base"
 export REFERENCE_NEO2_PAR=$root/base/build/NEO-2-PAR/neo_2_par.x
 export REFERENCE_NEO2_QL=$root/base/build/NEO-2-QL/neo_2_ql.x
