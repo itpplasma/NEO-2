@@ -50,6 +50,12 @@ for reference in stable base; do
     git clone --no-hardlinks --dissociate "$src" "$root/$reference"
 done
 git -C "$root/stable" checkout --detach "$SCI_STABLE_REF"
+# libneo 94f59c17 needs a FortSparse commit that its rewritten history lacks.
+# 32569865 has the same sources with the pins of the new history.
+for reference in stable base; do
+    pins=$root/$reference/cmake/dependency_versions.json
+    [ ! -f "$pins" ] || sed -i 's/94f59c176714c8598ca1b43607a353b29a2ca2a7/32569865525340a5fc06e56b889c3b5b7756edae/' "$pins"
+done
 # Releases before the dependency manifest used matching NEO-2 and libneo tags.
 if [ -f "$root/stable/cmake/dependency_versions.json" ]; then
     make -C "$root/stable"
