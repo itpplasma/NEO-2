@@ -206,16 +206,28 @@ CONTAINS
   !>
   !> input:
   !> ------
-  !> x: vector of floats, 3 elements?, coordinates?
+  !> x: Boozer coordinates (s, phi, theta)
   !>
   !> output:
   !> -------
-  !> bmod: float, magnetic field modulus at given location?
-  !> sqrtg: float, square root of metric determinant at given location?
-  !> bder: vector of floats, same size as x.
-  !> hcovar: vector of floats, same size as x.
-  !> hctrvr: vector of floats, same size as x.
-  !> hcurl: vector of floats, same size as x.
+  !> With magfie_result = 0 all vectors are in the order (s, phi, theta) and in
+  !> cgs units, except bmod in T. With h = B/|B| and x^i = (s, phi, theta):
+  !>
+  !> bmod: |B| in T
+  !> sqrtg: Jacobian of (s, phi, theta)
+  !> bder: d(ln|B|)/dx^i
+  !> hcovar: covariant components h_i. h_s = B_s/|B| follows from the geometry,
+  !>   B_s = |B|^2 (iota g_{s theta} + g_{s phi}) / (B_phi + iota B_theta).
+  !> hctrvr: contravariant components h^i
+  !> hcurl: contravariant components of curl(h), the curl of the unit vector,
+  !>   without the angular derivatives of h_s:
+  !>     hcurl(s)     = (d_theta h_phi - d_phi h_theta) / J
+  !>     hcurl(phi)   = d_s h_theta / J    (missing: - d_theta h_s / J)
+  !>     hcurl(theta) = - d_s h_phi / J    (missing: + d_phi h_s / J)
+  !>   with J the Jacobian of (s, theta, phi). It is not curl(B)/|B|, which
+  !>   differs from curl(h) by h x grad(ln|B|). No solver uses hcurl. The
+  !>   magnetic drift in NEO-2-QL takes B_s and its derivatives from
+  !>   hcovar(1) and bcovar_s_hat_der (see neo_magfie_b).
   SUBROUTINE neo_magfie_a( x, bmod, sqrtg, bder, hcovar, hctrvr, hcurl )
 
     use neo_exchange, only : b_min, b_max, theta_bmin, theta_bmax, &
@@ -1613,7 +1625,7 @@ CONTAINS
        hctrvr(2) = iota / fac1
        hctrvr(3) = 1.0_dp / fac1
 
-       hcurl(1)  = (curr_pol * bb_pb      - curr_tor * bb_tb     ) / fac
+       hcurl(1)  = (curr_tor * bb_pb      - curr_pol * bb_tb     ) / fac
        hcurl(2)  = (curr_pol * bb_s       - bmod     * curr_pol_s) / fac
        hcurl(3)  = (bmod     * curr_tor_s - curr_tor * bb_s      ) / fac
        ! Remark by Winny:
