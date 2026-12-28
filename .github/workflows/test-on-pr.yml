@@ -100,3 +100,14 @@ jobs:
       - name: Remove private runtime bundle
         if: always()
         run: rm -f "$RUNNER_TEMP/neo2-golden.tar.zst"
+
+  merge-queue-notice:
+    # The full checks show as skipped on pull requests, so point to where they run.
+    if: github.event_name == 'pull_request'
+    runs-on: [self-hosted, itp-light]
+    steps:
+      - name: State where the full checks run
+        run: |
+          msg="Golden records, unit tests and repository hygiene run in the merge queue and on pushes to main, not on pull requests."
+          echo "::notice title=Checks run in the merge queue::$msg"
+          echo "$msg" >> "$GITHUB_STEP_SUMMARY"
