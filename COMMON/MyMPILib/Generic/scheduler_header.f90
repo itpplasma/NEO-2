@@ -69,12 +69,12 @@
        procedure :: printPerformanceAnalysis => printPerformanceAnalysis_scheduler
 
        ! This subroutines CAN BE overwritten for special behaviour
-       procedure, private :: initMaster => initMaster_scheduler
-       procedure, private :: loadSettings => loadSettings_scheduler
-       procedure, private :: initClient => initClient_scheduler
-       procedure, private :: initLinear => initLinear_scheduler
-       procedure, private :: checkIfClientDone => checkIfClientDone_scheduler ! Corresponds to dynamicWorkunits()
-       procedure, private :: loadBalancing => loadBalancing_scheduler
+       procedure :: initMaster => initMaster_scheduler
+       procedure :: loadSettings => loadSettings_scheduler
+       procedure :: initClient => initClient_scheduler
+       procedure :: initLinear => initLinear_scheduler
+       procedure :: checkIfClientDone => checkIfClientDone_scheduler ! Corresponds to dynamicWorkunits()
+       procedure :: loadBalancing => loadBalancing_scheduler
 
        ! This subroutines HAVE TO be inherited when creating a new scheduler with new workunits
        procedure :: allocateSpecific => allocateSpecific_scheduler
